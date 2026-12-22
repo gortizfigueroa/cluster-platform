@@ -1,0 +1,118 @@
+name: Release application
+
+on:
+  workflow_dispatch:
+    inputs:
+      application:
+        description: Registered application identifier
+        required: true
+        type: string
+      source_repository:
+        description: Trusted source repository
+        required: true
+        type: string
+      source_ref:
+        description: Trusted source ref
+        required: true
+        type: string
+      source_sha:
+        description: Published source commit
+        required: true
+        type: string
+      image:
+        description: Immutable registered image digest
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.application }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate release binding
+    runs-on: ubuntu-latest
+    outputs:
+      release_json: ${{ steps.release.outputs.release_json }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install validator dependencies
+        run: python3 -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Validate registered release
+        id: release
+        env:
+          APPLICATION: ${{ inputs.application }}
+          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          IMAGE: ${{ inputs.image }}
+        run: |
+          set -euo pipefail
+          python3 scripts/validate_release.py \
+            --application "$APPLICATION" \
+            --source-repository "$SOURCE_REPOSITORY" \
+            --source-ref "$SOURCE_REF" \
+            --source-sha "$SOURCE_SHA" \
+            --image "$IMAGE" \
+            > "$RUNNER_TEMP/release.json"
+          python3 - "$RUNNER_TEMP/release.json" >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              payload = json.load(stream)
+          print("release_json=" + json.dumps(payload, separators=(",", ":")))
+          PY
+
+  deploy:
+    name: Deploy ${{ inputs.application }}
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Install kubectl
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          version=v1.37.2
+          base="https://dl.k8s.io/release/$version/bin/linux/amd64"
+          curl -fsSL "$base/kubectl" -o "$RUNNER_TEMP/bin/kubectl"
+          curl -fsSL "$base/kubectl.sha256" -o "$RUNNER_TEMP/kubectl.sha256"
+          printf '%s  %s\n' "$(cat "$RUNNER_TEMP/kubectl.sha256")" "$RUNNER_TEMP/bin/kubectl" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/bin/kubectl"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Install OpenStack CLI
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/openstack-venv"
+          "$RUNNER_TEMP/openstack-venv/bin/pip" install --disable-pip-version-check \
+            python-openstackclient python-barbicanclient
+          echo "$RUNNER_TEMP/openstack-venv/bin" >> "$GITHUB_PATH"
+      - name: Deploy and verify
+        env:
+          RELEASE_JSON: ${{ needs.validate.outputs.release_json }}
+          OS_AUTH_TYPE: v3applicationcredential
+          OS_AUTH_URL: ${{ secrets.OS_AUTH_URL }}
+          OS_REGION_NAME: ${{ secrets.OS_REGION_NAME }}
+          OS_APPLICATION_CREDENTIAL_ID: ${{ secrets.OS_APPLICATION_CREDENTIAL_ID }}
+          OS_APPLICATION_CREDENTIAL_SECRET: ${{ secrets.OS_APPLICATION_CREDENTIAL_SECRET }}
+          INFOMANIAK_TOKEN: ${{ secrets.INFOMANIAK_TOKEN }}
+          INFOMANIAK_PUBLIC_CLOUD_ID: ${{ vars.INFOMANIAK_PUBLIC_CLOUD_ID }}
+          INFOMANIAK_PROJECT_ID: ${{ vars.INFOMANIAK_PROJECT_ID }}
+          INFOMANIAK_KAAS_ID: ${{ vars.INFOMANIAK_KAAS_ID }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$RELEASE_JSON" > "$RUNNER_TEMP/release.json"
+          python3 scripts/deploy_application.py "$RUNNER_TEMP/release.json"

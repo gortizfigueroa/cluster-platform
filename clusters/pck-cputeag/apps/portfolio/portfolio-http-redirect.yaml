@@ -1,0 +1,22 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: portfolio-com-http-redirect
+  namespace: portfolio
+spec:
+  parentRefs:
+    - name: public-web
+      namespace: networking
+      sectionName: http
+  hostnames:
+    - guillermo-ortiz.com
+    - www.guillermo-ortiz.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
