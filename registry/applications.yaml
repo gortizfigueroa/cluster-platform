@@ -9,6 +9,12 @@ applications:
       namespace: portfolio
       deployment: portfolio
       service: portfolio
+    expected_html: Guillermo Ortiz Portfolio - Head of Engineering
+    routes:
+      - portfolio-httproute.yaml
+      - portfolio-http-redirect.yaml
+      - portfolio-es-httproute.yaml
+      - portfolio-es-http-redirect.yaml
     hostnames:
       - guillermo-ortiz.com
       - www.guillermo-ortiz.com

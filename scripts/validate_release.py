@@ -66,8 +66,9 @@ def validate_release(args):
         raise ValidationError(f"registry entry {application!r} has no kubernetes identity")
     for field in ("namespace", "deployment", "service"):
         required_string(kubernetes, field, application)
+    expected_html = required_string(entry, "expected_html", application)
 
-    for field in ("hostnames", "assets"):
+    for field in ("hostnames", "assets", "routes"):
         values = entry.get(field)
         if not isinstance(values, list) or not values or not all(
             isinstance(value, str) and value for value in values
@@ -82,6 +83,14 @@ def validate_release(args):
         raise ValidationError("configuration path must stay inside the platform repository") from error
     if not resolved_configuration.is_dir():
         raise ValidationError(f"configuration path does not exist: {configuration_path}")
+    for route in entry["routes"]:
+        route_path = (resolved_configuration / route).resolve()
+        try:
+            route_path.relative_to(resolved_configuration)
+        except ValueError as error:
+            raise ValidationError("route paths must stay inside the application configuration directory") from error
+        if not route_path.is_file():
+            raise ValidationError(f"registered route does not exist: {route}")
 
     return {
         "application": application,
@@ -90,6 +99,13 @@ def validate_release(args):
         "source_sha": args.source_sha,
         "image": args.image,
         "configuration_path": configuration_path,
+        "namespace": kubernetes["namespace"],
+        "deployment": kubernetes["deployment"],
+        "service": kubernetes["service"],
+        "expected_html": expected_html,
+        "routes": entry["routes"],
+        "hostnames": entry["hostnames"],
+        "assets": entry["assets"],
     }
 
 
