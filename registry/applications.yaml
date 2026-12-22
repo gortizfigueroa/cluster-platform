@@ -1,0 +1,19 @@
+applications:
+  portfolio:
+    classification: owned
+    source_repository: gortizfigueroa/gortiz-portfolio
+    source_ref: refs/heads/main
+    image_repository: ghcr.io/gortizfigueroa/gortiz-portfolio
+    configuration_path: clusters/pck-cputeag/apps/portfolio
+    kubernetes:
+      namespace: portfolio
+      deployment: portfolio
+      service: portfolio
+    hostnames:
+      - guillermo-ortiz.com
+      - www.guillermo-ortiz.com
+      - guillermoortiz.es
+      - www.guillermoortiz.es
+    assets:
+      - /og-image.png
+      - /Guillermo%20Ortiz%20-%20CV%202025_eng.pdf
