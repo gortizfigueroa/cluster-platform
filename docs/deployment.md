@@ -58,6 +58,8 @@ Stop port-forward with Ctrl-C. The public checks exercise the same ClusterIP Ser
 
 ## Rollback the public test route
 
+Route withdrawal or restoration is a separately reviewed platform routing change, not an ordinary image release. The commands below are an emergency operator procedure; never delete the shared Gateway or its generated LoadBalancer Service.
+
 To withdraw only the `.com` application route without changing mail or the shared load balancer:
 
 ```bash
@@ -78,22 +80,42 @@ Do not delete the shared Gateway or its generated LoadBalancer Service during th
 
 ## Rollback to a previous image digest
 
-Record the currently running image before a manual deployment:
+Record the currently running image and the source commit associated with it before a manual deployment:
 
 ```bash
 PREVIOUS_IMAGE="$(kubectl --context pck-cputeag-admin@pck-cputeag \
   -n portfolio get deployment portfolio \
   -o jsonpath='{.spec.template.spec.containers[?(@.name=="portfolio")].image}')"
-printf '%s\n' "$PREVIOUS_IMAGE"
+PREVIOUS_SOURCE_SHA="<source-commit-from-the-previous-release>"
+printf '%s\n' "$PREVIOUS_IMAGE" "$PREVIOUS_SOURCE_SHA"
 ```
 
-The value must have the form `ghcr.io/gortizfigueroa/gortiz-portfolio@sha256:...`. To restore it after a failed or unhealthy release:
+The image must have the form `ghcr.io/gortizfigueroa/gortiz-portfolio@sha256:...`. To restore it after a failed or unhealthy release, dispatch the platform's fixed release workflow; do not use `kubectl set image`:
 
 ```bash
-kubectl --context pck-cputeag-admin@pck-cputeag -n portfolio \
-  set image deployment/portfolio portfolio="$PREVIOUS_IMAGE"
-kubectl --context pck-cputeag-admin@pck-cputeag -n portfolio \
-  rollout status deployment/portfolio --timeout=180s
+gh workflow run release-application.yml \
+  --repo gortizfigueroa/cluster-platform \
+  --ref main \
+  -f application=portfolio \
+  -f source_repository=gortizfigueroa/gortiz-portfolio \
+  -f source_ref=refs/heads/main \
+  -f source_sha="$PREVIOUS_SOURCE_SHA" \
+  -f image="$PREVIOUS_IMAGE"
 ```
 
-Then repeat the port-forward and public HTTPS checks. If no previous image was recorded, select a known-good digest from the GHCR package or the workflow logs and assign it to `PREVIOUS_IMAGE` before running the same commands. Rolling back the app does not change the Barbican secret reference or the shared Gateway/IP.
+The platform workflow performs the validated rollout and private/public checks. If no previous image or source metadata was recorded, select a known-good digest and source commit from the GHCR package or workflow logs before dispatching. Rolling back the app does not change the Barbican secret reference or the shared Gateway/IP.
+
+## Protected server-side dry-run
+
+To review a release without applying it, dispatch `dry-run-application.yml` with the same five inputs. This workflow requires `infrastructure` environment approval, performs server-side dry-run applies only, and skips rollout and private/public checks:
+
+```bash
+gh workflow run dry-run-application.yml \
+  --repo gortizfigueroa/cluster-platform \
+  --ref main \
+  -f application=portfolio \
+  -f source_repository=gortizfigueroa/gortiz-portfolio \
+  -f source_ref=refs/heads/main \
+  -f source_sha="$PREVIOUS_SOURCE_SHA" \
+  -f image="$PREVIOUS_IMAGE"
+```
