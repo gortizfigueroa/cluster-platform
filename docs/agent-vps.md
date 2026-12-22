@@ -2,7 +2,7 @@
 
 ## Scope and approved baseline
 
-This runbook covers the initial host baseline for the automation agent VPS at `200.234.83.86` / `2001:1600:18:211::cf`. It does not cover Kubernetes, GitHub workflows, DNS, application credentials, or agent runtimes.
+This runbook covers the initial host baseline for the automation agent VPS at `200.234.83.86` / `2001:1600:18:211::cf`. It does not cover Kubernetes, GitHub workflows, DNS, application credentials, or agent runtimes. For the subsequent orchestration runtime, see [Agent orchestration runtime](agent-orchestration.md).
 
 The approved host is Ubuntu 26.04 LTS. Do not reinstall or replace it to match an older planning document. Stop and request approval if the preflight finds a different release or unexpected existing configuration.
 
