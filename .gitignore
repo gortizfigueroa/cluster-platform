@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Environment and OpenStack credentials
+.env
+*openrc.sh
+openrc.sh
+clouds.yaml
+clouds.yml
+
+# Kubernetes credentials and local configs
+*-kubeconfig
+*.kubeconfig
+kubeconfig
+.kube/
+
+# Certificate and private-key payloads
+*.pem
+*.key
