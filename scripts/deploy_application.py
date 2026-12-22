@@ -23,6 +23,13 @@ def free_port():
         return sock.getsockname()[1]
 
 
+def dry_run_enabled(value):
+    normalized = value.lower()
+    if normalized not in ("true", "false"):
+        raise SystemExit("DRY_RUN must be true or false")
+    return normalized == "true"
+
+
 def kubectl(env, *args, **kwargs):
     return subprocess.run(["kubectl", *args], env=env, **kwargs)
 
@@ -193,9 +200,7 @@ def main():
 
     os.umask(0o077)
     env = os.environ.copy()
-    dry_run = env.get("DRY_RUN", "false").lower()
-    if dry_run not in ("true", "false"):
-        raise SystemExit("DRY_RUN must be true or false")
+    dry_run = dry_run_enabled(env.get("DRY_RUN", "false"))
     temp_root = env.get("RUNNER_TEMP") or None
     workdir = Path(tempfile.mkdtemp(prefix="platform-deploy-", dir=temp_root))
     runner_ip = None
