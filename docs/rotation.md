@@ -73,13 +73,15 @@ rm -rf "$(dirname "$FETCHED")"
 Update GitHub without putting values on the command line:
 
 ```bash
-python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["ID"], end="")' "$CI_CREDENTIAL_FILE" \
-  | gh secret set OS_APPLICATION_CREDENTIAL_ID --repo gortizfigueroa/cluster-platform --env production
-python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["Secret"], end="")' "$CI_CREDENTIAL_FILE" \
-  | gh secret set OS_APPLICATION_CREDENTIAL_SECRET --repo gortizfigueroa/cluster-platform --env production
+for environment in production infrastructure; do
+  python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["ID"], end="")' "$CI_CREDENTIAL_FILE" \
+    | gh secret set OS_APPLICATION_CREDENTIAL_ID --repo gortizfigueroa/cluster-platform --env "$environment"
+  python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["Secret"], end="")' "$CI_CREDENTIAL_FILE" \
+    | gh secret set OS_APPLICATION_CREDENTIAL_SECRET --repo gortizfigueroa/cluster-platform --env "$environment"
+done
 ```
 
-Replace the old secret href in `scripts/fetch-kubeconfig.sh` with `NEW_SECRET_HREF`, then commit and push that non-secret reference change. Run the installer locally:
+Replace the old secret href in `scripts/fetch-kubeconfig.sh` with `NEW_SECRET_HREF`, then commit and push that non-secret reference change through the platform's protected change process. Run the installer locally:
 
 ```bash
 unset OS_AUTH_TYPE OS_APPLICATION_CREDENTIAL_ID OS_APPLICATION_CREDENTIAL_SECRET

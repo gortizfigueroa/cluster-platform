@@ -2,6 +2,8 @@
 
 This runbook covers the shared Cilium Gateway, the `guillermo-ortiz.com` public test, and the completed `guillermoortiz.es` cutover. The live `.es` website is served by Kubernetes through the shared Gateway; Azure Static Web Apps is retained only as a time-limited rollback destination while its bindings and certificates remain valid. Registrar settings and mail-service configuration remain outside scope; their DNS records must be preserved.
 
+> **Current ownership boundary:** Ordinary application route changes are made only by the platform `release-application.yml` workflow. The `portfolio-gateway` server-side field manager is reserved for shared infrastructure. The historical commands below are retained as audit evidence; do not use them for ordinary application route changes. Route, listener, certificate, and DNS changes require a separately reviewed platform change.
+
 ## Cilium ownership model
 
 Cilium is managed by KaaS, but its public API exposes no Cilium settings. The owner explicitly chose an IaC-owned ConfigMap patch instead of waiting for a provider-supported configuration path.
