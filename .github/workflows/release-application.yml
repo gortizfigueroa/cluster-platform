@@ -102,6 +102,7 @@ jobs:
           echo "$RUNNER_TEMP/openstack-venv/bin" >> "$GITHUB_PATH"
       - name: Deploy and verify
         env:
+          DRY_RUN: "false"
           RELEASE_JSON: ${{ needs.validate.outputs.release_json }}
           OS_AUTH_TYPE: v3applicationcredential
           OS_AUTH_URL: ${{ secrets.OS_AUTH_URL }}
