@@ -69,8 +69,12 @@ def log_previous_image(release, env):
         print(f"Previous image: {result.stdout.strip()}")
 
 
-def apply(path, env):
-    kubectl(env, "apply", "-f", str(path), check=True)
+def apply(path, env, dry_run=False):
+    args = ["apply"]
+    if dry_run:
+        args.append("--dry-run=server")
+    args.extend(["-f", str(path)])
+    kubectl(env, *args, check=True)
 
 
 def render_deployment(configuration, image, workdir):
@@ -189,6 +193,9 @@ def main():
 
     os.umask(0o077)
     env = os.environ.copy()
+    dry_run = env.get("DRY_RUN", "false").lower()
+    if dry_run not in ("true", "false"):
+        raise SystemExit("DRY_RUN must be true or false")
     temp_root = env.get("RUNNER_TEMP") or None
     workdir = Path(tempfile.mkdtemp(prefix="platform-deploy-", dir=temp_root))
     runner_ip = None
@@ -239,29 +246,33 @@ def main():
         wait_for_kubernetes(env)
         log_previous_image(release, env)
 
-        apply(configuration / "namespace.yaml", env)
-        apply(configuration / "service.yaml", env)
-        apply(render_deployment(configuration, release["image"], workdir), env)
-        kubectl(
-            env,
-            "-n",
-            release["namespace"],
-            "rollout",
-            "status",
-            f"deployment/{release['deployment']}",
-            "--timeout=180s",
-            check=True,
-        )
+        apply(configuration / "namespace.yaml", env, dry_run=dry_run)
+        apply(configuration / "service.yaml", env, dry_run=dry_run)
+        apply(render_deployment(configuration, release["image"], workdir), env, dry_run=dry_run)
+        if not dry_run:
+            kubectl(
+                env,
+                "-n",
+                release["namespace"],
+                "rollout",
+                "status",
+                f"deployment/{release['deployment']}",
+                "--timeout=180s",
+                check=True,
+            )
         for route in release["routes"]:
             route_path = (configuration / route).resolve()
             try:
                 route_path.relative_to(configuration)
             except ValueError as error:
                 raise RuntimeError("registered route escapes the application directory") from error
-            apply(route_path, env)
+            apply(route_path, env, dry_run=dry_run)
 
-        verify_private(release, env, workdir)
-        verify_public(release)
+        if dry_run:
+            print("Server-side dry-run complete; no resources were applied")
+        else:
+            verify_private(release, env, workdir)
+            verify_public(release)
     except Exception as error:
         print(f"error: {error}", file=sys.stderr)
         failed = True
