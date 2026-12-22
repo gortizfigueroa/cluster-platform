@@ -1,0 +1,11 @@
+crds:
+  enabled: true
+
+config:
+  gatewayAPI:
+    enabled: true
+
+# Keep the single-worker test cluster lightweight; metrics are not required
+# for certificate issuance or renewal.
+prometheus:
+  enabled: false
